@@ -1,0 +1,7 @@
+{
+  "board": "arduino:avr:uno",
+  "clockHz": 16000000,
+  "source": "SeguidorLinha 2026/SeguidorLinha.ino",
+  "sourceSha256": "b05f1bcf2d45c68fe4fa2dde70a6d61e0f4ac7e6dea52fb7a9910f176d604329",
+  "builtAt": "2026-11-28T04:34:28.5855284Z"
+}

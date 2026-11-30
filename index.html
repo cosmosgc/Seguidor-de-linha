@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101719">
+  <title>Laboratório de pista · Seguidor 2026</title>
+  <link rel="stylesheet" href="./simulador/style.css">
+  <script type="module" src="./simulador/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-icon">↝</span><span>JUMPER <small>ROBOTICS LAB</small></span></a>
+    <nav aria-label="Documentação"><a href="./GUIA.md">Guia .md ↗</a><a href="./SeguidorLinha%202026/AJUSTES.md">Ajustes do robô ↗</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">BANCADA VIRTUAL / 2026</p><h1>Laboratório de pista<span>.</span></h1><p>Seu firmware. Quatro sensores. A pista da competição.</p></div>
+      <span class="chip"><span class="dot"></span> ATmega328P · 16 MHz</span>
+    </section>
+    <div id="notice" class="notice" role="status">Carregando a pista e o firmware…</div>
+    <div class="workspace">
+      <section class="panel track-panel" aria-labelledby="track-title">
+        <div class="panel-heading"><h2 id="track-title"><span class="section-number">01</span> Pista de testes</h2><span id="run-status" class="status">INICIALIZANDO</span></div>
+        <div class="canvas-wrap"><canvas id="track" width="965" height="548" aria-label="Pista da competição. Clique para posicionar o robô; use o campo orientação para girá-lo."></canvas></div>
+        <div class="track-footer"><span><i class="legend robot"></i> Robô <i class="legend black"></i> Preto detectado <i class="legend trail"></i> Trajetória</span><label><input type="checkbox" id="show-trail" checked> Mostrar rastro</label></div>
+        <div class="toolbar">
+          <button id="run" class="primary" disabled>▶ Correr <kbd>R</kbd></button>
+          <button id="pause" disabled>Ⅱ Pausar</button>
+          <button id="stop" class="danger" disabled>■ Parar <kbd>X</kbd></button>
+          <button id="reset" disabled>↺ Reiniciar</button>
+          <label class="speed-label">Ritmo <select id="rate"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        </div>
+        <p class="hint">Clique na pista para reposicionar e pausar. Arraste para apontar a frente do robô.</p>
+      </section>
+      <aside class="panel setup-panel" aria-labelledby="setup-title">
+        <div class="panel-heading"><h2 id="setup-title"><span class="section-number">02</span> Bancada</h2><span class="subtle">MODELO 2D</span></div>
+        <div class="setup-body">
+          <label for="preset">Posição inicial</label>
+          <select id="preset"><option value="start">Largada · sentido da seta</option><option value="waves">Ondulações superiores</option><option value="cross">Cruzamento horizontal</option><option value="dashes">Trecho tracejado</option><option value="corner">Curva de 90° inferior</option></select>
+          <label for="heading">Orientação <output id="heading-value">180°</output></label>
+          <input id="heading" type="range" min="-180" max="180" step="1" value="180">
+          <div class="divider"></div>
+          <div class="field-heading">Geometria e motores <span>pixels da imagem</span></div>
+          <label for="wheel-base">Distância entre rodas <output id="wheel-base-value"></output></label>
+          <input id="wheel-base" type="range" min="8" max="45" step="1" value="16">
+          <label for="sensor-forward">Sensores à frente do eixo <output id="sensor-forward-value"></output></label>
+          <input id="sensor-forward" type="range" min="2" max="30" step="1" value="10">
+          <label for="sensor-spacing">Espaçamento dos sensores <output id="sensor-spacing-value"></output></label>
+          <input id="sensor-spacing" type="range" min="1" max="10" step="0.25" value="3">
+          <label for="max-speed">Velocidade com PWM 255 <output id="max-speed-value"></output></label>
+          <input id="max-speed" type="range" min="60" max="400" step="5" value="230">
+          <details><summary>Modelo físico avançado</summary>
+            <label for="motor-lag">Resposta do motor <output id="motor-lag-value"></output></label>
+            <input id="motor-lag" type="range" min="0" max="150" step="5" value="35">
+            <label for="deadzone">PWM mínimo para mover <output id="deadzone-value"></output></label>
+            <input id="deadzone" type="range" min="0" max="110" step="1" value="0">
+            <label for="right-gain">Força do motor direito <output id="right-gain-value"></output></label>
+            <input id="right-gain" type="range" min="0.6" max="1.4" step="0.02" value="1">
+            <label for="threshold">Limiar do preto <output id="threshold-value"></output></label>
+            <input id="threshold" type="range" min="30" max="220" step="5" value="125">
+            <label for="polarity">Nível elétrico sobre preto</label>
+            <select id="polarity"><option value="1">HIGH · firmware atual</option><option value="0">LOW</option></select>
+            <label class="check"><input id="wheels-up" type="checkbox"> Rodas suspensas (sem deslocamento)</label>
+            <button id="defaults" class="wide">Restaurar parâmetros físicos</button>
+          </details>
+          <p class="model-note">A eletrônica executa o código real. A mecânica é aproximada: ajuste estes valores ao tamanho e à velocidade do seu robô.</p>
+        </div>
+      </aside>
+      <section class="panel telemetry-panel" aria-labelledby="telemetry-title">
+        <div class="panel-heading"><h2 id="telemetry-title"><span class="section-number">03</span> Telemetria ao vivo</h2><span class="subtle">115200 BAUD</span></div>
+        <div class="metrics">
+          <div class="metric"><span>Estado do firmware</span><strong id="firmware-state">STOP</strong><small id="mode">modo sensores</small></div>
+          <div class="metric"><span>Sensores · esquerda → direita</span><div id="sensor-leds" class="sensor-leds"><b>A0</b><b>A1</b><b>A2</b><b>A3</b></div><small id="sensor-mask">black=0000</small></div>
+          <div class="metric"><span>PWM esquerdo / direito</span><strong><span id="pwm-left">0</span> <em>/</em> <span id="pwm-right">0</span></strong><small id="motor-speed">0 / 0 px/s</small></div>
+          <div class="metric"><span>Tempo simulado</span><strong id="sim-time">0,00 <em>s</em></strong><small id="performance">0,00× efetivo</small></div>
+        </div>
+        <div class="console-heading"><span>MONITOR SERIAL</span><div><button id="sensors" disabled>Sensores (s)</button><button id="motors" disabled>Teste motores (m)</button><button id="download-log">Baixar log</button></div></div>
+        <pre id="serial" aria-label="Saída serial do Arduino">Aguardando inicialização…</pre>
+      </section>
+      <section class="panel firmware-panel" aria-labelledby="firmware-title">
+        <div class="panel-heading"><h2 id="firmware-title"><span class="section-number">04</span> Firmware carregado</h2><span class="subtle">AVR8js</span></div>
+        <div class="firmware-body"><p id="firmware-name">SeguidorLinha.ino</p><p id="build-info" class="hint">Carregando metadados…</p>
+          <div class="firmware-actions"><button id="source-toggle">Ver código compilado</button><button id="import-hex">Importar .hex</button><input id="hex-file" type="file" accept=".hex" hidden><button id="restore-firmware">Restaurar firmware</button></div>
+          <p class="hint">Alterou o .ino? Execute <code>scripts/compilar.ps1</code> e recarregue, ou importe um .hex exportado para Uno. O guia explica o processo.</p>
+          <pre id="source" hidden></pre>
+        </div>
+      </section>
+    </div>
+    <footer>SEGUE A LINHA. ENTENDA O CONTROLE.<span>Firmware real · física aproximada · execução local no navegador</span></footer>
+  </main>
+</body>
+</html>
