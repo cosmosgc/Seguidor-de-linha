@@ -4,7 +4,7 @@ Hardware mantido: Arduino Uno, quatro saídas digitais do YL-70 e L298N.
 Os valores são um ponto de partida; a imagem não informa escala da pista,
 velocidade real, espaçamento dos sensores ou aderência.
 
-Ao abrir na IDE Arduino, aceite criar a pasta `SeguidorLinha` se solicitado:
+O sketch em uso fica em `SeguidorLinhaFinal/SeguidorLinhaFinal.ino`;
 a IDE exige que a pasta do sketch tenha o mesmo nome do arquivo `.ino`.
 Selecione a placa **Arduino Uno**.
 
@@ -22,11 +22,12 @@ Selecione a placa **Arduino Uno**.
    Corrija `swapMotors` se os lados estiverem trocados e `invertLeft` /
    `invertRight` se o sentido estiver invertido. Esses dois últimos ajustes
    se referem aos lados físicos após a troca.
-4. No L298N, remova os jumpers de ENA/ENB para usar PWM nos pinos 11 e 3.
+4. No L298N, remova os jumpers de ENA/ENB para usar PWM nos pinos 11 e 6
+   (nesta montagem o enable direito esta no D6; o D3 recebe o mesmo PWM).
    Arduino e driver precisam de GND comum.
 5. Posicione o robô com a linha entre os sensores centrais e ao menos um deles
-   detectando preto. Envie `r`. `x` interrompe os motores imediatamente,
-   sem esperar a rampa de velocidade. O teste `m` também termina sozinho.
+   detectando preto. Ligue: ele já inicia em `r` após 2 s de LED piscando.
+   `x` interrompe os motores imediatamente, sem esperar a rampa de velocidade. O teste `m` também termina sozinho.
 
 ## O que mudou
 
@@ -40,7 +41,7 @@ Selecione a placa **Arduino Uno**.
   retomar o PD. A decisão é uma heurística: quatro sensores digitais não
   distinguem perfeitamente cruzamentos, manchas e linhas muito largas.
 - No tracejado, avança brevemente sobre o branco. Quando a linha some por uma
-  borda, começa a busca mais cedo. Sem reencontro, para após `LOST_MS`.
+  borda, começa a busca mais cedo. Sem reencontro, passa a girar procurando após `LOST_MS` (não para de vez).
 - Após uma saída central e um branco curto reencontrado, ativa `DASH`: mantém
   velocidade de 95 PWM e usa ganhos menores nos traços. Em `DASH GAP`, avança
   sem manter a correção lateral antiga, por até `DASH_GAP_MS`.

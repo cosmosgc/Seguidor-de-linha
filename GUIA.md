@@ -78,7 +78,7 @@ posição/ângulo → nova leitura dos sensores
 | Sensores, da esquerda para a direita | A0, A1, A2, A3 |
 | PWM motor esquerdo — ENA | 11 |
 | Direção motor esquerdo — IN1, IN2 | 9, 10 |
-| PWM motor direito — ENB | 3 |
+| PWM motor direito - ENB | 6 (D3 espelhado) |
 | Direção motor direito — IN3, IN4 | 8, 7 |
 | Serial | 115200 baud |
 
@@ -248,8 +248,7 @@ Os atalhos funcionam quando o foco não está em um campo ou botão.
 | `SEARCH` | Giro para procurar a linha |
 | `SEARCH FWD` | Busca para frente, sem evidência de um lado |
 | `CROSS` | Leitura ambígua; mantendo rumo de entrada |
-| `LOST STOP` | Partida sem linha ou tempo de perda excedido |
-| `CROSS STOP` | Tempo de leitura ambígua excedido |
+| `LOST SEARCH` | Sem linha há mais de `LOST_MS`: gira procurando, sem parar |
 | `STOP` | Parado |
 
 O monitor mantém um buffer limitado. **Baixar log** exporta as últimas linhas
@@ -320,8 +319,8 @@ largada. Na configuração padrão, a regressão da volta retornou à largada em
 | Página não abre | Nginx em execução, porta 3000 e URL completa |
 | HTTP 403 | Permissão de acesso do seu IP na configuração existente do Nginx |
 | Botões ficam desabilitados | Mensagem de erro no topo; abra por HTTP e confira os arquivos do firmware |
-| Para imediatamente em `LOST STOP` | Sensores sobre a linha, orientação e polaridade |
-| `CROSS STOP` frequente | Espaçamento pequeno demais, polaridade invertida ou sensores todos no preto |
+| Não encontra a linha e fica girando | Sensores sobre a linha, orientação, polaridade e potenciômetros |
+| Fica muito tempo em `CROSS` | Espaçamento pequeno demais, polaridade invertida ou sensores todos no preto |
 | Sai nas curvas | Geometria, velocidade, ganhos e PWM mínimo do modelo |
 | Falha no tracejado | Confira se o firmware está atualizado e observe `DASH`; ajuste ganhos suaves, geometria e `DASH_GAP_MS` |
 | Alterei `.ino`, mas nada mudou | Recompile e recarregue; confira o fonte no painel |

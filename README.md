@@ -31,11 +31,11 @@ Para Nginx, basta configurar a raiz para esta pasta e servir `index.html` como �
 4. Ajuste geometria, velocidade e resposta dos motores para aproximar seu robô físico.
 5. Use **Pausar**, **Parar** (`X`) ou **Reiniciar** conforme necessário.
 
-O guia completo de operação, mapeamento de pinos, interpretação de sensores e solução de problemas está em [GUIA.md](GUIA.md). Para montagem e calibração física, consulte [SeguidorLinha 2026/AJUSTES.md](SeguidorLinha%202026/AJUSTES.md).
+O guia completo de operação, mapeamento de pinos, interpretação de sensores e solução de problemas está em [GUIA.md](GUIA.md). Para montagem e calibração física, consulte [SeguidorLinha2026/AJUSTES.md](SeguidorLinha2026/AJUSTES.md).
 
 ## Firmware
 
-O fonte editável está em `SeguidorLinha 2026/SeguidorLinha.ino`. O navegador executa o `.hex` incluído em `simulador/firmware/`. Para recompilar em Windows, instale Arduino CLI e a plataforma AVR e rode:
+O fonte editável está em `SeguidorLinha2026/SeguidorLinhaFinal/SeguidorLinhaFinal.ino`; a versão original de referência fica em `SeguidorLinha2026/SeguidorLinha/SeguidorLinha.ino`. O navegador executa o `.hex` incluído em `simulador/firmware/`. Para recompilar em Windows, instale Arduino CLI e a plataforma AVR e rode:
 
 ```powershell
 arduino-cli core update-index
@@ -43,7 +43,7 @@ arduino-cli core install arduino:avr
 .\scripts\compilar.ps1
 ```
 
-O firmware usa quatro sensores em A0–A3; motores L298N: PWM esquerdo D11, direção D9/D10, PWM direito D3, direção D8/D7; serial 115200 baud. Consulte o guia antes de alterar o mapeamento.
+O firmware usa quatro sensores em A0–A3; motores L298N: PWM esquerdo D11, direção D9/D10, PWM direito D6 (D3 espelhado), direção D8/D7; serial 115200 baud. Consulte o guia antes de alterar o mapeamento.
 
 ## Testes
 
@@ -58,7 +58,7 @@ node --test simulador/tests/engine.test.js
 - `index.html`: entrada da aplicação.
 - `simulador/`: interface, emulação, física, firmware e testes.
 - `pista.png`: imagem usada como superfície de leitura dos sensores.
-- `SeguidorLinha 2026/`: firmware e documentação de ajustes do robô.
+- `SeguidorLinha2026/`: firmware e documentação de ajustes do robô.
 - `scripts/compilar.ps1`: compilação e publicação do firmware local.
 - `GUIA.md`: documentação detalhada do simulador.
 - `Teste_*_GPT/`: sketches experimentais anteriores.

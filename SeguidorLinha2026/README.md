@@ -34,7 +34,7 @@ Pinagem extraída do código original, não verificada eletricamente:
 | D11 | ENA |
 | D9 | IN1 |
 | D10 | IN2 |
-| D3 | ENB |
+| D6 | ENB (D3 espelhado) |
 | D8 | IN3 |
 | D7 | IN4 |
 | 5V | VCC da YL-70 (confirmar) |
@@ -57,7 +57,7 @@ Cada sensor conecta a INn, GND e VCC da YL-70. A foto mostra essas inscrições 
 5. Se necessário trocar os pares completos dos motores entre as saídas do driver, com alimentação desligada. Se a falha mudar de roda, investigar canal, controle e programa; se permanecer na mesma roda, investigar motor e fios. Testar com comando de motor conhecido, pois a lógica original pode parar uma roda intencionalmente.
 
 ## 5. Instalação e comandos
-Abrir `SeguidorLinha.ino` na Arduino IDE, selecionar Arduino Uno e porta correta, verificar/compilar e enviar. Abrir monitor serial em 115200 baud. O firmware inicia parado por segurança. Comandos de uma letra:
+Abrir `SeguidorLinhaFinal/SeguidorLinhaFinal.ino` na Arduino IDE, selecionar Arduino Uno e porta correta, verificar/compilar e enviar. Abrir monitor serial em 115200 baud. O firmware inicia em r (seguindo a linha), com 2 s de LED piscando antes de andar. Comandos de uma letra:
 
 | Comando | Ação |
 |---|---|
@@ -66,7 +66,7 @@ Abrir `SeguidorLinha.ino` na Arduino IDE, selecionar Arduino Uno e porta correta
 | r | Inicia seguimento |
 | x | Para imediatamente no próximo ciclo |
 
-Usar `m` com rodas suspensas. Se esquerda/direita estiverem trocadas, mudar `swapMotors`. Se uma roda girar para trás, mudar `invertLeft` ou `invertRight` conforme a roda física. Se motor não partir, verificar driver e tensão antes de elevar PWM. Para corrida autônoma sem computador, após validação, pode-se mudar `mode='s'` para `mode='r'`; isso causa partida automática ao ligar, portanto usar procedimento de largada seguro e confirmar regulamento. Abrir monitor serial pode reiniciar o Uno.
+Usar `m` com rodas suspensas. Se esquerda/direita estiverem trocadas, mudar `swapMotors`. Se uma roda girar para trás, mudar `invertLeft` ou `invertRight` conforme a roda física. Se motor não partir, verificar driver e tensão antes de elevar PWM. O firmware já liga em `mode='r'`; para voltar a ligar parado, troque para `mode='s'`. A partida é automática, então use procedimento de largada seguro e confirme o regulamento. Abrir monitor serial pode reiniciar o Uno.
 
 ## 6. Calibração dos sensores
 Com `s`, aproximar piso branco e fita preta de cada sensor. `raw` mostra níveis elétricos e `black` mostra detecção normalizada. Em fundo branco espera-se `black=0000`; sobre preto, o canal correspondente deve ser 1. Se todos estiverem invertidos, alterar `BLACK` de HIGH para LOW. Se somente um estiver invertido, investigar ligação e comparador antes de alterar software. Ajustar cada potenciômetro lentamente até alternar de forma confiável. Confirmar que A0 é esquerda olhando no sentido de avanço; a vista inferior pode espelhar a ordem. Reordenar `sensorPins` se necessário. Fixar todos à mesma altura; experimentar 3–8 mm e ajustar ao alcance real. Espaçamento depende da largura da fita; evitar regiões cegas. Não assumir que LEDs acesos significam preto.
@@ -80,10 +80,10 @@ Pesos iniciais -3, -1, +1, +3; média em ponto flutuante dos sensores ativos. Se
 | GAP | Até 180 ms sem linha, segue com pequena correção anterior |
 | SEARCH | Busca na última direção conhecida; se nenhuma, segue lentamente |
 | CROSS | Padrão ambíguo, segue reto por até 300 ms |
-| LOST STOP | Para após 1200 ms sem linha, ou se não adquiriu linha inicialmente |
-| AMBIG STOP | Para se padrão ambíguo persistir |
+| LOST SEARCH | Sem linha, gira procurando indefinidamente (não para) |
+| CROSS | Padrão ambíguo: segue reto e reavalia; nunca para automaticamente |
 
-A máscara usa ordem esquerda→direita. Três ou quatro sensores ativos ou pares não contíguos são tratados como ambiguidade, não como prova de cruzamento. Uma linha larga também pode gerar esse padrão. A parada fica travada até novo comando r. O controle roda nominalmente a 100 Hz, telemetria a 10 Hz.
+A máscara usa ordem esquerda→direita. Três ou quatro sensores ativos ou pares não contíguos são tratados como ambiguidade, não como prova de cruzamento. Uma linha larga também pode gerar esse padrão. Não há parada automática: o robô continua correndo até o comando x ou o reset. O controle roda nominalmente a 100 Hz, telemetria a 10 Hz.
 
 ## 8. Estratégia para a pista
 A imagem indica largada 0 rumo à esquerda, curvas grandes no lado esquerdo (1–2), ondulações no topo (2–3), retorno e curva em U (3–4), cruzamentos e laços à direita (5–8), trecho tracejado (8–9) e retorno inferior. Os números verdes parecem marcadores de trechos; não há evidência de que devam ser detectados pelo robô. Não foram fornecidos dimensões, largura da linha, comprimento das lacunas nem regulamento completo.
