@@ -276,7 +276,7 @@ async function boot() {
   initFirmware(activeHex);
   notice('Pronto. Clique em Correr para executar o firmware na pista. R inicia; X para.');
   try {
-    const current = await fetchText('./SeguidorLinha%202026/SeguidorLinha.ino');
+    const current = await fetchText('./SeguidorLinha2026/SeguidorLinhaFinal/SeguidorLinhaFinal.ino');
     if (current.replace(/\r\n/g, '\n') !== source.replace(/\r\n/g, '\n')) {
       notice('O .ino foi alterado após a compilação. Execute scripts/compilar.ps1 para atualizar o firmware do simulador.', 'warning');
     }

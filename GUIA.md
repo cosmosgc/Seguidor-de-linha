@@ -166,7 +166,7 @@ instantânea no modelo.
 Arquivo principal:
 
 ```text
-SeguidorLinha 2026/SeguidorLinha.ino
+SeguidorLinha2026/SeguidorLinhaFinal/SeguidorLinhaFinal.ino
 ```
 
 O navegador executa o **último `.hex` compilado**. Editar apenas o `.ino` não muda

@@ -22,6 +22,9 @@ const float DERIVATIVE_TAU = 0.025f; // Filtro da derivada, em segundos.
 const int BASE = 125, MAX_PWM = 180, CURVE_MIN = 80;
 const int REVERSE_MAX = 65; // Pequena re na roda interna; 0 desativa.
 const int GAP_PWM = 95, CROSS_PWM = 95, SEARCH_PWM = 100;
+const int CORNER_PWM = 105; // Giro no lugar depois de perder a linha pela lateral.
+const unsigned long CORNER_MAX_MS = 550; // Limite para devolver o controle a busca.
+const byte CORNER_CENTER_SAMPLES = 3;
 const int TRIM_LEFT = 0, TRIM_RIGHT = 0; // Positivo aumenta a magnitude.
 const int ACCEL_STEP = 4, DECEL_STEP = 12; // PWM por ciclo de 5 ms.
 const unsigned long PERIOD = 5, PRINT_MS = 100;
@@ -37,6 +40,9 @@ const byte FILTER_SAMPLES = 2, CROSS_EXIT_SAMPLES = 3;
 char mode = 'r'; // Liga ja seguindo a linha (sem precisar do monitor serial).
 unsigned long tick = 0, lastPrint = 0, lostAt = 0, crossAt = 0, testAt = 0;
 unsigned long lineAt = 0;
+unsigned long cornerAt = 0;
+int edgeSide = 0, cornerSide = 0;
+byte cornerCenterCount = 0;
 byte dashHits = 0;
 bool dashed = false;
 bool lost = false, crossing = false, seen = false, pdReady = false;
@@ -101,6 +107,8 @@ void resetControl() {
   lastError = derivative = 0;
   lastSide = crossCorrection = 0;
   crossExitCount = 0;
+  edgeSide = cornerSide = 0;
+  cornerCenterCount = 0;
   dashHits = 0;
   dashed = false;
   lineAt = 0;
@@ -189,6 +197,34 @@ void followGap(unsigned long now) {
 
 void followLine(unsigned long now, float dt) {
   bool isAmbiguous = ambiguous(mask);
+  // So confirma o cotovelo quando a ultima leitura valida tinha um unico
+  // extremo ativo (com ou sem sensores centrais) e em seguida veio branco.
+  if (edgeSide && count == 0) {
+    cornerSide = edgeSide;
+    edgeSide = 0;
+    cornerAt = now;
+    cornerCenterCount = 0;
+    lastSide = cornerSide;
+    lost = true;
+    lostAt = now;
+    pdReady = false;
+  }
+  if (cornerSide) {
+    // Uma borda fugaz durante o giro ainda nao indica alinhamento.
+    bool centered = mask == 2 || mask == 4 || mask == 6;
+    cornerCenterCount = centered ? cornerCenterCount + 1 : 0;
+    if (cornerCenterCount < CORNER_CENTER_SAMPLES && now - cornerAt < CORNER_MAX_MS) {
+      state = cornerSide > 0 ? "TURN R" : "TURN L";
+      drive(cornerSide * CORNER_PWM, -cornerSide * CORNER_PWM);
+      return;
+    }
+    cornerSide = 0;
+    if (cornerCenterCount >= CORNER_CENTER_SAMPLES) stop(); // Corta o giro antes de acelerar na reta.
+    if (count) {
+      lost = false; // O branco do giro nao deve armar o modo tracejado.
+      lineAt = now;
+    }
+  }
   if (crossing) {
     // Cruzamento longo nao interrompe a corrida: segue reto ate sair.
     // Passado CROSS_MAX_MS, reavalia a cada ciclo em vez de parar.
@@ -206,6 +242,7 @@ void followLine(unsigned long now, float dt) {
     }
   }
   if (isAmbiguous) {
+    edgeSide = 0;
     dashed = false;
     dashHits = 0;
     crossing = true;
@@ -239,6 +276,12 @@ void followLine(unsigned long now, float dt) {
   if (now - lineAt >= DASH_LINE_MS) {
     dashed = false;
     dashHits = 0;
+  }
+  // bit 0 = esquerda; padroes ambiguos ja foram tratados acima.
+  edgeSide = 0;
+  if (!dashed) {
+    if (mask & 1) edgeSide = -1;
+    else if (mask & 8) edgeSide = 1;
   }
   // Evita pico de derivada ao reencontrar a linha ou sair de cruzamento.
   if (!pdReady || dt > 0.05f) {

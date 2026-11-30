@@ -32,7 +32,7 @@ function go(sim, command, ms) {
 
 test('published source matches editable source and build SHA', () => {
   const source = readFileSync(new URL('../firmware/SeguidorLinha.ino', import.meta.url));
-  const editable = readFileSync(new URL('../../SeguidorLinha 2026/SeguidorLinha.ino', import.meta.url));
+  const editable = readFileSync(new URL('../../SeguidorLinha2026/SeguidorLinhaFinal/SeguidorLinhaFinal.ino', import.meta.url));
   const metadata = JSON.parse(readFileSync(new URL('../firmware/build.json', import.meta.url), 'utf8'));
   assert.equal(source.toString(), editable.toString(), 'Recompile scripts/compilar.ps1 after editing firmware');
   assert.equal(createHash('sha256').update(source).digest('hex'), metadata.sourceSha256);

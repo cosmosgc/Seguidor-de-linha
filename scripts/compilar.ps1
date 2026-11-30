@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$source = Join-Path $root "SeguidorLinha 2026\SeguidorLinha.ino"
+$source = Join-Path $root "SeguidorLinha2026\SeguidorLinhaFinal\SeguidorLinhaFinal.ino"
 $destination = Join-Path $root "simulador\firmware"
 $tempRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Temp\opencode" } else { [IO.Path]::GetTempPath() }
 $staging = Join-Path $tempRoot ("seguidor-build-" + [guid]::NewGuid().ToString("N"))
@@ -37,7 +37,7 @@ try {
     $metadata = [ordered]@{
         board = "arduino:avr:uno"
         clockHz = 16000000
-        source = "SeguidorLinha 2026/SeguidorLinha.ino"
+        source = "SeguidorLinha2026/SeguidorLinhaFinal/SeguidorLinhaFinal.ino"
         sourceSha256 = (Get-FileHash -LiteralPath $compiledSource -Algorithm SHA256).Hash.ToLowerInvariant()
         builtAt = [DateTime]::UtcNow.ToString("o")
     }

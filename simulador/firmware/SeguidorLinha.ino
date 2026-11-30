@@ -1,3 +1,5 @@
+// VERSAO FINAL (robo em uso): liga ja em 'r', ENB no D6 (D3 espelhado) e
+// sem parada automatica. O SeguidorLinha.ino e a versao original de referencia.
 // Arduino Uno + YL-70 (saidas DIGITAIS) + 4 sensores + L298N.
 // Sensores da ESQUERDA para a DIREITA, olhando no sentido de marcha.
 // Monitor serial: 115200 baud. s=sensores m=motores r=correr x=parar.
@@ -5,7 +7,10 @@
 #include <stdio.h>
 
 const byte sensorPins[] = {A0, A1, A2, A3};
-const byte ENA = 11, IN1 = 9, IN2 = 10, ENB = 3, IN3 = 8, IN4 = 7;
+// Nesta montagem o enable direito esta no D6 (confirmado com o teste de pinos).
+// D3 recebe o mesmo PWM por seguranca, caso o fio volte para o pino original.
+const byte ENA = 11, IN1 = 9, IN2 = 10, ENB = 6, IN3 = 8, IN4 = 7;
+const byte ENB_MIRROR = 3;
 const byte BLACK = HIGH; // Em 's': black=1 deve significar sensor sobre preto.
 const bool invertLeft = false, invertRight = false;
 const bool swapMotors = false;
@@ -17,9 +22,13 @@ const float DERIVATIVE_TAU = 0.025f; // Filtro da derivada, em segundos.
 const int BASE = 125, MAX_PWM = 180, CURVE_MIN = 80;
 const int REVERSE_MAX = 65; // Pequena re na roda interna; 0 desativa.
 const int GAP_PWM = 95, CROSS_PWM = 95, SEARCH_PWM = 100;
+const int CORNER_PWM = 105; // Giro no lugar depois de perder a linha pela lateral.
+const unsigned long CORNER_MAX_MS = 550; // Limite para devolver o controle a busca.
+const byte CORNER_CENTER_SAMPLES = 3;
 const int TRIM_LEFT = 0, TRIM_RIGHT = 0; // Positivo aumenta a magnitude.
 const int ACCEL_STEP = 4, DECEL_STEP = 12; // PWM por ciclo de 5 ms.
 const unsigned long PERIOD = 5, PRINT_MS = 100;
+const unsigned long START_DELAY_MS = 2000; // LED piscando antes de sair andando.
 const unsigned long GAP_MS = 180; // Tolerancia ao branco no trecho tracejado.
 const unsigned long EDGE_GAP_MS = 35; // Linha saiu pela borda: buscar mais cedo.
 const unsigned long DASH_GAP_MS = 260, DASH_LINE_MS = 220;
@@ -28,9 +37,12 @@ const unsigned long LOST_MS = 1000;
 const unsigned long CROSS_MIN_MS = 35, CROSS_MAX_MS = 450;
 const byte FILTER_SAMPLES = 2, CROSS_EXIT_SAMPLES = 3;
 
-char mode = 's'; // Liga parado.
+char mode = 'r'; // Liga ja seguindo a linha (sem precisar do monitor serial).
 unsigned long tick = 0, lastPrint = 0, lostAt = 0, crossAt = 0, testAt = 0;
 unsigned long lineAt = 0;
+unsigned long cornerAt = 0;
+int edgeSide = 0, cornerSide = 0;
+byte cornerCenterCount = 0;
 byte dashHits = 0;
 bool dashed = false;
 bool lost = false, crossing = false, seen = false, pdReady = false;
@@ -61,6 +73,8 @@ void writeMotors() {
         swapMotors ? invertRight : invertLeft, channelA);
   motor(ENB, IN3, IN4, swapMotors ? leftPWM : rightPWM,
         swapMotors ? invertLeft : invertRight, channelB);
+  // Espelho do PWM direito no D3 (pino alternativo do enable direito).
+  analogWrite(ENB_MIRROR, abs(swapMotors ? leftPWM : rightPWM));
 }
 
 int trimmed(int pwm, int trim) {
@@ -93,6 +107,8 @@ void resetControl() {
   lastError = derivative = 0;
   lastSide = crossCorrection = 0;
   crossExitCount = 0;
+  edgeSide = cornerSide = 0;
+  cornerCenterCount = 0;
   dashHits = 0;
   dashed = false;
   lineAt = 0;
@@ -141,11 +157,7 @@ bool ambiguous(byte bits) {
          bits == 11 || bits == 13;
 }
 
-void halt(const char* reason) {
-  stop();
-  mode = 'x';
-  state = reason;
-}
+// Sem parada automatica: o robo nunca desiste, apenas continua procurando.
 
 void followGap(unsigned long now) {
   pdReady = false;
@@ -155,7 +167,11 @@ void followGap(unsigned long now) {
   }
   unsigned long age = now - lostAt;
   if (!seen || age >= LOST_MS) {
-    halt("LOST STOP");
+    // Sem linha ha mais de LOST_MS: gira procurando, sem parar de vez.
+    // Sem lado conhecido, alterna o sentido do giro a cada 600 ms.
+    int side = lastSide != 0 ? lastSide : ((now / 600) & 1 ? 1 : -1);
+    state = "LOST SEARCH";
+    drive(side * SEARCH_PWM, -side * SEARCH_PWM);
     return;
   }
   // Saida central sugere tracejado; saida lateral sugere curva perdida.
@@ -181,11 +197,38 @@ void followGap(unsigned long now) {
 
 void followLine(unsigned long now, float dt) {
   bool isAmbiguous = ambiguous(mask);
-  if (crossing) {
-    if (now - crossAt >= CROSS_MAX_MS) {
-      halt("CROSS STOP");
+  // So confirma o cotovelo quando a ultima leitura valida tinha um unico
+  // extremo ativo (com ou sem sensores centrais) e em seguida veio branco.
+  if (edgeSide && count == 0) {
+    cornerSide = edgeSide;
+    edgeSide = 0;
+    cornerAt = now;
+    cornerCenterCount = 0;
+    lastSide = cornerSide;
+    lost = true;
+    lostAt = now;
+    pdReady = false;
+  }
+  if (cornerSide) {
+    // Uma borda fugaz durante o giro ainda nao indica alinhamento.
+    bool centered = mask == 2 || mask == 4 || mask == 6;
+    cornerCenterCount = centered ? cornerCenterCount + 1 : 0;
+    if (cornerCenterCount < CORNER_CENTER_SAMPLES && now - cornerAt < CORNER_MAX_MS) {
+      state = cornerSide > 0 ? "TURN R" : "TURN L";
+      drive(cornerSide * CORNER_PWM, -cornerSide * CORNER_PWM);
       return;
     }
+    cornerSide = 0;
+    if (cornerCenterCount >= CORNER_CENTER_SAMPLES) stop(); // Corta o giro antes de acelerar na reta.
+    if (count) {
+      lost = false; // O branco do giro nao deve armar o modo tracejado.
+      lineAt = now;
+    }
+  }
+  if (crossing) {
+    // Cruzamento longo nao interrompe a corrida: segue reto ate sair.
+    // Passado CROSS_MAX_MS, reavalia a cada ciclo em vez de parar.
+    if (now - crossAt >= CROSS_MAX_MS) crossing = false;
     // Ignora bordas transitorias do cruzamento; sai com linha estavel.
     if (now - crossAt >= CROSS_MIN_MS && !isAmbiguous) {
       if (count == 0 || ++crossExitCount >= CROSS_EXIT_SAMPLES) crossing = false;
@@ -199,6 +242,7 @@ void followLine(unsigned long now, float dt) {
     }
   }
   if (isAmbiguous) {
+    edgeSide = 0;
     dashed = false;
     dashHits = 0;
     crossing = true;
@@ -232,6 +276,12 @@ void followLine(unsigned long now, float dt) {
   if (now - lineAt >= DASH_LINE_MS) {
     dashed = false;
     dashHits = 0;
+  }
+  // bit 0 = esquerda; padroes ambiguos ja foram tratados acima.
+  edgeSide = 0;
+  if (!dashed) {
+    if (mask & 1) edgeSide = -1;
+    else if (mask & 8) edgeSide = 1;
   }
   // Evita pico de derivada ao reencontrar a linha ou sair de cruzamento.
   if (!pdReady || dt > 0.05f) {
@@ -279,14 +329,21 @@ void printStatus(unsigned long now) {
 
 void setup() {
   for (byte i = 0; i < 4; i++) pinMode(sensorPins[i], INPUT);
-  const byte pins[] = {ENA, IN1, IN2, ENB, IN3, IN4};
-  for (byte i = 0; i < 6; i++) {
+  const byte pins[] = {ENA, IN1, IN2, ENB, ENB_MIRROR, IN3, IN4};
+  for (byte i = 0; i < 7; i++) {
     pinMode(pins[i], OUTPUT);
     digitalWrite(pins[i], LOW);
   }
   stop();
   Serial.begin(115200);
   Serial.println(F("s=sensores m=motores r=correr x=parar"));
+  // Sinaliza a partida: LED piscando por START_DELAY_MS para posicionar o robo.
+  pinMode(LED_BUILTIN, OUTPUT);
+  unsigned long start = millis();
+  while (millis() - start < START_DELAY_MS) {
+    digitalWrite(LED_BUILTIN, (millis() / 100) & 1);
+  }
+  digitalWrite(LED_BUILTIN, LOW);
   tick = millis();
 }
 
